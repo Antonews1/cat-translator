@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cat translator</title>
+<meta name="description" content="Explains what your cat is saying and plays real sounds cats react to, in Georgian or English.">
+<meta name="theme-color" content="#ffc42e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Cat talk">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="translate" data-state="idle" data-mood="calm">
+<header>
+  <div class="bar">
+    <h1 data-t="title"></h1>
+    <div class="lang" role="group" aria-label="ენა / Language">
+      <button id="lang-ka" type="button" data-lang="ka" lang="ka">ქართული</button>
+      <button id="lang-en" type="button" data-lang="en" lang="en">English</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="side">
+  <div class="modes" role="group">
+    <button id="mode-translate" type="button" data-mode-to="translate" data-t="modeTranslate"></button>
+    <button id="mode-talk" type="button" data-mode-to="talk" data-t="modeTalk"></button>
+  </div>
+  <section class="bubble">
+    <div aria-live="polite">
+      <p id="sound" hidden></p>
+      <h2 id="head"></h2>
+      <p id="text"></p>
+    </div>
+    <div id="choices" hidden></div>
+  </section>
+  </div>
+
+  <section class="pet">
+    <svg viewBox="0 0 400 400" aria-hidden="true">
+      <path class="fur tail" d="M318 400c60-20 74-92 44-146-10-18-34-8-26 12 16 42 4 80-48 104z"/>
+      <path class="fur" d="M60 400c0-92 40-160 140-160s140 68 140 160z"/>
+      <g class="face">
+        <g class="ear left"><path class="fur" d="M84 150C74 92 74 48 88 22c34 14 66 40 84 72z"/><path class="pink" d="M100 116c-6-30-6-52-2-68 18 10 34 24 46 42z"/></g>
+        <g class="ear right"><path class="fur" d="M316 150c10-58 10-102-4-128-34 14-66 40-84 72z"/><path class="pink" d="M300 116c6-30 6-52 2-68-18 10-34 24-46 42z"/></g>
+        <path class="fur" d="M200 74c78 0 126 44 126 104 0 62-54 98-126 98S74 240 74 178C74 118 122 74 200 74z"/>
+        <g class="eyes open">
+          <ellipse class="iris" cx="146" cy="168" rx="29" ry="27"/><ellipse class="iris" cx="254" cy="168" rx="29" ry="27"/>
+          <ellipse class="pupil" cx="146" cy="168" rx="9" ry="23"/><ellipse class="pupil" cx="254" cy="168" rx="9" ry="23"/>
+          <circle class="glint" cx="155" cy="157" r="5"/><circle class="glint" cx="263" cy="157" r="5"/>
+        </g>
+        <g class="eyes shut"><path d="M118 172q28 24 56 0M226 172q28 24 56 0"/></g>
+        <g class="brows"><path d="M112 128l64 26M288 128l-64 26"/></g>
+        <path class="pink" d="M186 204h28c5 0 7 5 4 9l-14 14c-2 2-6 2-8 0l-14-14c-3-4-1-9 4-9z"/>
+        <ellipse class="mouth" cx="200" cy="242" rx="13" ry="12"/>
+        <path class="line" d="M200 228v6q-3 13-24 11M200 234q3 13 24 11"/>
+        <path class="line" d="M112 208l-74-14M112 220l-76 6M288 208l74-14M288 220l76 6"/>
+      </g>
+    </svg>
+    <button id="main" type="button"><span id="level"></span><span id="main-label"></span></button>
+  </section>
+</main>
+
+<div class="floor">
+  <p class="filerow" id="filerow"><button id="pick" type="button" data-t="file"></button><input id="file" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime" hidden></p>
+  <section id="install" hidden>
+    <h3 data-t="install"></h3>
+    <button id="install-button" type="button" data-t="installButton" hidden></button>
+    <ol id="install-steps"></ol>
+    <p data-t="installAfter"></p>
+  </section>
+  <div class="cols">
+    <section id="past">
+      <div class="row"><h3 data-t="history"></h3><button id="clear" type="button" data-t="clear"></button></div>
+      <ol id="history"></ol>
+      <p id="empty" data-t="empty"></p>
+    </section>
+    <section id="likes">
+      <h3 data-t="likes"></h3>
+      <ol id="likes-list"></ol>
+      <p id="likes-empty" data-t="likesEmpty"></p>
+    </section>
+    <section>
+      <h3 id="about-title"></h3>
+      <p id="about"></p>
+      <p id="safety" data-t="safety"></p>
+      <p data-t="privacy"></p>
+      <details id="credits"><summary data-t="credits"></summary><p data-t="changes"></p><ul id="credit-list"></ul></details>
+    </section>
+  </div>
+</div>
+
+<script src="texts.js"></script>
+<script src="engine.js"></script>
+<script src="voice.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
