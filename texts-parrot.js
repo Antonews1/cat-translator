@@ -1,6 +1,6 @@
 // Words for the parrot tab. Anything not listed here is taken from texts.js.
 TEXTS.en.parrot = {
-  speaking: ['Speak now…', 'Say one word or a short phrase, slowly and cheerfully.'],
+  speaking: ['I’m listening…', 'Just say it to your parrot, slowly and cheerfully, for example “Come here”. You do not need to tap anything until you want to stop.'],
   idle: ['What is your parrot saying?', 'Press Listen and hold your device near the parrot.'],
   listening: ['Listening…', 'Waiting for a chirp, a whistle or a scream.'],
   hearing: ['I hear a bird!', 'Let it finish.'],
@@ -24,7 +24,7 @@ TEXTS.en.parrot = {
     play: ['This is great! More!', 'Loud sounds during play or food are often pure excitement.'],
     back: ['You’re back! My flock is here!', 'Many parrots greet their people loudly. Say hello when it is calmer.']
   },
-  talk: ['Talk to your parrot', 'Choose a sound, or press Speak: I will repeat your words in real parrot calls, or as your own voice to teach a word.'],
+  talk: ['Talk to your parrot', 'Press Speak once and then just talk, for example “Come here”: I will say it in real parrot calls. I can also repeat your own word to teach it. Or choose a sound yourself.'],
   yourWords: 'Your words in parrot',
   teach: 'Repeat my word 4 times', teachName: 'Your own word',
   teachText: 'Parrots learn best from people, not from recordings. Say the word yourself too, show what it means, and praise every try.',
@@ -36,6 +36,9 @@ TEXTS.en.parrot = {
   words: { chirp: 'Chirp', tweet: 'Tweet', whistle: 'Fweet', chatter: 'Chirpy-chirpy-chirp', squawk: 'Squawk', laugh: 'Ha-ha-ha', rain: 'Shhhh', voice: 'Your word' },
   phrases: {
     contact: ['I’m here!', 'Real calls of a cockatiel and an African grey. Flocks use short calls like these to stay in touch. Wait quietly for an answer.'],
+    come: ['Come here', 'Several real contact calls in a row. Hold out your hand and give a treat each time your parrot comes, so it learns what this means.'],
+    love: ['I love you', 'Soft, short lovebird and budgie notes. Speak gently and offer to scratch the head: many tame parrots enjoy it.'],
+    food: ['Time to eat', 'Quick, lively budgie chirps and a whistle. Play it just before meals and your parrot will learn what it means.'],
     calm: ['All is well', 'Two real budgies chatting happily. For many birds a chatting flock means safety, and silence can mean danger.'],
     whistle: ['Whistle with me', 'A person whistling. Many parrots learn this whistle easily. Play it, whistle it yourself, and wait your turn.'],
     laugh: ['Ha-ha-ha!', 'A real Amazon parrot laughing like a person. In New Zealand, wild kea parrots started to play when they heard their own play call.'],
@@ -50,7 +53,7 @@ TEXTS.en.parrot = {
 };
 
 TEXTS.ka.parrot = {
-  speaking: ['ილაპარაკეთ…', 'თქვით ერთი სიტყვა ან მოკლე ფრაზა, ნელა და მხიარულად.'],
+  speaking: ['გისმენთ…', 'უბრალოდ უთხარით თუთიყუშს, ნელა და მხიარულად, მაგალითად: „მოდი ჩემთან“. სანამ შეჩერება არ მოგინდებათ, არაფერზე დაჭერა არ გჭირდებათ.'],
   idle: ['რას ამბობს თქვენი თუთიყუში?', 'დააჭირეთ „მოსმენას“ და მოწყობილობა თუთიყუშთან ახლოს გეჭიროთ.'],
   listening: ['გისმენთ…', 'ველოდები ჭიკჭიკს, სტვენას ან კივილს.'],
   hearing: ['ჩიტის ხმა მესმის!', 'დავაცადოთ, დაასრულოს.'],
@@ -74,7 +77,7 @@ TEXTS.ka.parrot = {
     play: ['რა კარგია! კიდევ!', 'თამაშის ან ჭამის დროს ხმამაღალი ხმები ხშირად უბრალოდ აღტაცებაა.'],
     back: ['დაბრუნდი! ჩემი გუნდი აქ არის!', 'ბევრი თუთიყუში თავის ადამიანს ხმამაღლა ხვდება. მიესალმეთ მაშინ, როცა დაწყნარდება.']
   },
-  talk: ['დაელაპარაკეთ თუთიყუშს', 'აირჩიეთ ხმა ან დააჭირეთ „ლაპარაკს“: თქვენს სიტყვებს თუთიყუშის ნამდვილი ხმით გავიმეორებ, ან თქვენივე ხმით, სიტყვის სასწავლებლად.'],
+  talk: ['დაელაპარაკეთ თუთიყუშს', 'ერთხელ დააჭირეთ „ლაპარაკს“ და მერე უბრალოდ ილაპარაკეთ, მაგალითად: „მოდი ჩემთან“. მე ამას თუთიყუშის ნამდვილი ხმით ვიტყვი. შემიძლია თქვენი სიტყვაც გავიმეორო, რომ ისწავლოს. ან თავად აირჩიეთ ხმა.'],
   yourWords: 'თქვენი სიტყვები თუთიყუშის ენაზე',
   teach: 'ჩემი სიტყვა 4-ჯერ გაიმეორე', teachName: 'თქვენი სიტყვა',
   teachText: 'თუთიყუში უკეთ ადამიანისგან სწავლობს და არა ჩანაწერისგან. სიტყვა თქვენც უთხარით, აჩვენეთ, რას ნიშნავს, და ყოველი მცდელობა შეუქეთ.',
@@ -86,6 +89,9 @@ TEXTS.ka.parrot = {
   words: { chirp: 'ჭიკ', tweet: 'ფიუ', whistle: 'ფიუუ', chatter: 'ჭიკ-ჭიკ-ჭიკ', squawk: 'კრააა', laugh: 'ჰა-ჰა-ჰა', rain: 'შშშშ', voice: 'თქვენი სიტყვა' },
   phrases: {
     contact: ['აქ ვარ!', 'კორელასა და ჟაკოს ნამდვილი ძახილი. გუნდი ასეთი მოკლე ხმებით ერთმანეთს ეხმიანება. ჩუმად დაელოდეთ პასუხს.'],
+    come: ['მოდი ჩემთან', 'რამდენიმე ნამდვილი ძახილი ზედიზედ. ხელი გაუწოდეთ და ყოველ მოსვლაზე გემრიელობა მიეცით, რომ ისწავლოს, რას ნიშნავს ეს.'],
+    love: ['მიყვარხარ', 'განუყრელასა და ტალღოვანი თუთიყუშის ნაზი, მოკლე ხმები. ჩუმად ელაპარაკეთ და შესთავაზეთ თავზე მოფხანა: ბევრ მოშინაურებულ თუთიყუშს ეს მოსწონს.'],
+    food: ['ჭამის დროა', 'ტალღოვანი თუთიყუშის სწრაფი, ცოცხალი ჭიკჭიკი და სტვენა. ჩართეთ უშუალოდ ჭამის წინ და თუთიყუში მის მნიშვნელობას ისწავლის.'],
     calm: ['ყველაფერი რიგზეა', 'ორი ნამდვილი ტალღოვანი თუთიყუში მხიარულად ჭიკჭიკებს. ბევრი ჩიტისთვის გუნდის ჭიკჭიკი უსაფრთხოებას ნიშნავს, სიჩუმე კი შეიძლება საფრთხეს.'],
     whistle: ['დავუსტვინოთ ერთად', 'ადამიანის სტვენა. ბევრი თუთიყუში მას ადვილად სწავლობს. ჩართეთ, თქვენც დაუსტვინეთ და თქვენს რიგს დაელოდეთ.'],
     laugh: ['ჰა-ჰა-ჰა!', 'ნამდვილი ამაზონის თუთიყუში ადამიანივით იცინის. ახალ ზელანდიაში ველურმა თუთიყუშებმა, კეებმა, თამაში დაიწყეს, როცა თავიანთი სათამაშო ძახილი გაიგონეს.'],

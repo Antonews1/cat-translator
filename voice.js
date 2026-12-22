@@ -81,6 +81,9 @@ const Voice = (() => {
   };
   const PARROT_SAY = {
     contact: [s('tiel2'), s('grey1', 0.7)],
+    come: [s('tiel1'), s('tiel2', 0.25), s('tiel3', 0.25), s('grey2', 0.5)],
+    love: [s('love2'), s('budgie2', 0.4), s('love2', 0.3, 0.94)],
+    food: [s('budgie1'), s('budgie2', 0.15), s('budgie1', 0.15, 1.06), s('grey1', 0.3)],
     calm: [s('flock')],
     whistle: [s('wolf')],
     laugh: [s('laugh')]

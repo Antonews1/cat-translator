@@ -43,6 +43,9 @@ h2{font-size:clamp(25px,6.4vw,38px);font-weight:800;line-height:1.18;overflow-wr
 .chips .rate{display:flex;align-items:center;gap:8px}
 .thumb{width:22px;height:22px;fill:currentColor;flex:none}.thumb.down{transform:rotate(180deg)}
 #history .thumb{width:14px;height:14px;vertical-align:-2px}#rated{margin:2px 0 12px}
+#voice-list:not(:empty)+p{margin-top:12px}
+.row h3{flex:1;min-width:0}.row button{flex:none}
+
 @media(hover:hover){.chips button:hover:not([aria-pressed=true]){background:var(--tint,#fff0c4)}#main:hover{filter:brightness(1.06)}}
 
 .pet{position:relative;margin-bottom:-1px;width:min(100%,400px)}

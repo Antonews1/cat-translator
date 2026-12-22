@@ -8,10 +8,11 @@
   let lang = store.get('lang', /^ka/.test(navigator.language) ? 'ka' : 'en');
   let animal = store.get('animal', 'cat'), mode = store.get('mode', 'translate');
   let history = store.get('history', []).filter(h => h.a !== 'dog');
+  let known = store.get('voice', {}); // phrase -> examples of the owner's voice
   let tally = store.get('tally', {}); // sound -> [times the cat reacted, times asked]
   let state = 'idle', session = null;
   let result = null, heard = null, context = null, entry = null; // translating
-  let notes = null, phrase = null, answered = false, taught = null; // talking; taught = the person's own word, kept only until the next one
+  let notes = null, phrase = null, answered = false, taught = null, spoken = null; // talking; spoken = the phrase said last, taught = the person's own word, kept only until the next one
 
   // What differs between the animals. ask = meanings that depend on the situation, so the app asks about it;
   // manual = what the owner can choose when a sound was not recognized; soundOf = the sound behind a meaning
@@ -34,6 +35,9 @@
   if (!PETS[animal]) animal = 'cat';
   const texts = () => animal === 'cat' ? TEXTS[lang] : { ...TEXTS[lang], ...TEXTS[lang][animal] };
   const mine = h => (h.a || 'cat') === animal; // entries from before the parrot have no animal
+
+  // Cat and parrot share some phrases, but not what works for them
+  const tallyKey = k => animal !== 'cat' && (Voice.SETS.cat.say[k] || Voice.SETS.cat.lure[k]) ? animal + ':' + k : k;
 
   // The situation says more about a meow than its melody does
   const finalMeaning = () => !context ? result.meaning
@@ -93,14 +97,20 @@
 
     if (talk) {
       if (state === 'idle') [head, text] = T.talk;
-      if (state === 'playing' || state === 'said') {
+      const handsfree = !!session?.handsfree;
+      if (state === 'playing' || state === 'said' || (state === 'speaking' && spoken)) {
         const words = Voice.words(notes), own = words[0] === 'voice';
         sound = own ? T.teachName : phrase ? T.phrases[phrase][0] : T.yourWords;
         head = words.slice(0, 5).map((w, i) => i ? T.words[w].toLowerCase() : T.words[w]).join(', ') + (words.length > 5 ? '…' : '!');
         text = own ? T.teachText : phrase ? T.phrases[phrase][1] : '';
       }
-      if (state === 'said') groups.push(answered ? [T.noted, []] : [T.react, [chip(T.yes, null, () => answer(1)), chip(T.no, null, () => answer(0))]]);
-      if (!BUSY.includes(state) && state !== 'speaking') {
+      if (state === 'speaking' && spoken) text = spoken.phrase ? T.goOn : T.newPhrase;
+      if ((state === 'said' || (state === 'speaking' && spoken?.phrase)) && phrase) groups.push(answered ? [T.noted, []] : [T.react, [chip(T.yes, null, () => answer(1)), chip(T.no, null, () => answer(0))]]);
+      if (handsfree && spoken && ['speaking', 'playing'].includes(state)) {
+        const all = Object.keys(SOUNDS()).sort((a, b) => (b === spoken.guess) - (a === spoken.guess)).map(k => chip(T.phrases[k][0], k === spoken.phrase, () => meant(k)));
+        if (animal === 'parrot' && taught) groups.push(['', [chip(T.teach, null, () => { session.next = { notes: taught, name: null }; stopSound(); })]]);
+        groups.push([spoken.phrase ? T.wrongPhrase : T.meant, all]);
+      } else if (!BUSY.includes(state) && state !== 'speaking') {
         const pick = o => Object.keys(o).map(k => chip(T.phrases[k][0], k === phrase, () => play(o[k], k)));
         if (state === 'said' && !phrase) {
           const again = [chip(T.replay, null, () => play(notes, null))];
@@ -141,9 +151,14 @@
     $('about').textContent = talk ? T.talkAbout : T.about;
     $('safety').hidden = $('credits').hidden = !talk;
     $('past').hidden = talk; $('likes').hidden = !talk;
-    const best = Object.entries(tally).filter(([k, v]) => T.phrases[k] && v[1]).sort(([, a], [, b]) => (b[0] + 1) / (b[1] + 2) - (a[0] + 1) / (a[1] + 2));
+    const best = Object.keys({ ...S.say, ...S.lure }).map(k => [k, tally[tallyKey(k)] || [0, 0]]).filter(([, v]) => v[1])
+      .sort(([, a], [, b]) => (b[0] + 1) / (b[1] + 2) - (a[0] + 1) / (a[1] + 2));
     $('likes-empty').hidden = best.length > 0;
     $('likes-list').replaceChildren(...best.map(([k, [a, b]]) => row(T.phrases[k][0], T.score.replace('{a}', a).replace('{b}', b))));
+    const mineToo = Object.keys(known).filter(k => T.phrases[k]);
+    $('voice').hidden = !talk;
+    $('forget').hidden = !mineToo.length;
+    $('voice-list').replaceChildren(...mineToo.map(k => row(T.phrases[k][0], T.examples.replace('{n}', known[k].length))));
     $('credit-list').replaceChildren(...Voice.credits(animal).map(c => {
       const li = document.createElement('li'), a = document.createElement('a');
       a.href = c.page; a.target = '_blank'; a.rel = 'noopener'; a.textContent = c.name;
@@ -182,7 +197,7 @@
   // Switches the animal or the option; anything still running is dropped
   function choose(a, m) {
     session = null; stopSound();
-    animal = a; mode = m; phrase = null; context = null; taught = null;
+    animal = a; mode = m; phrase = null; context = null; taught = null; spoken = null;
     store.set('animal', a); store.set('mode', m);
     go('idle');
     if (m === 'talk') Voice.preload(a).catch(() => {}); // so that the sounds start at once
@@ -225,23 +240,35 @@
   }
   // iPhone: "playback" is heard even with the silent switch on; the microphone needs its own setting
   function audioFor(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* older iPhones */ } }
-  function stopSound() { const p = playing; playing = null; if (p) { p.onended = null; try { p.stop(); } catch { /* not started */ } } }
+  let ended = null; // tells whoever is waiting that the sound is over
+  function stopSound() {
+    const p = playing;
+    playing = null;
+    if (p) { p.onended = null; try { p.stop(); } catch { /* not started */ } }
+    ended?.(); ended = null;
+  }
 
   async function play(list, name) {
     const me = session = {};
     stopSound(); unlockSound();
+    spoken = null;
+    if (await sound(list, name, me) && session === me) go('said');
+  }
+  // Plays to the end; false when it could not be loaded or something else was started
+  async function sound(list, name, me) {
     notes = list; phrase = name; answered = !name;
     let samples;
     const slow = setTimeout(() => { if (session === me) go('loading'); }, 150);
     try { samples = await Voice.make(list); }
-    catch (e) { console.error(e); if (session === me) go('nosound'); return; }
+    catch (e) { console.error(e); if (session === me) go('nosound'); return false; }
     finally { clearTimeout(slow); }
-    if (session !== me) return;
+    if (session !== me) return false;
     const buf = player.createBuffer(1, samples.length, Voice.RATE);
     buf.copyToChannel(samples, 0);
     const src = playing = player.createBufferSource(), meter = player.createAnalyser(), wave = new Float32Array(512);
     src.buffer = buf; src.connect(meter).connect(player.destination);
-    src.onended = () => { if (playing === src) { playing = null; go('said'); } };
+    const over = new Promise(r => { ended = r; });
+    src.onended = () => { if (playing === src) stopSound(); };
     go('playing');
     src.start();
     (function move() {
@@ -250,9 +277,11 @@
       setLevel(Math.max(...wave) * 1.6);
       requestAnimationFrame(move);
     })();
+    await over;
+    return true;
   }
   function answer(yes) {
-    const t = tally[phrase] ??= [0, 0];
+    const t = tally[tallyKey(phrase)] ??= [0, 0];
     t[0] += yes; t[1]++;
     store.set('tally', tally);
     answered = true;
@@ -269,13 +298,14 @@
     audioFor('play-and-record');
     const ctx = new AudioContext(); // before any waiting: iPhones only allow it directly after a tap
     ctx.resume();
-    // Voice filters help with a person's speech but would erase purring
+    // Voice filters help with a person's speech but would erase purring. Echo removal stays off: it makes iPhones play sounds quietly
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: filters, noiseSuppression: filters, autoGainControl: filters } }); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: filters, autoGainControl: filters } }); }
     catch (e) { ctx.close(); audioFor('playback'); throw e; }
     const src = ctx.createMediaStreamSource(stream), chunks = [];
     const mic = { rate: ctx.sampleRate, length: 0, peak: 0, close() { stream.getTracks().forEach(t => t.stop()); ctx.close(); audioFor('playback'); } };
     const push = c => { chunks.push(c); mic.length += c.length; for (const v of c) mic.peak = Math.max(mic.peak, Math.abs(v)); };
+    mic.keep = n => { const x = mic.last(n); chunks.length = 0; mic.length = 0; if (x.length) { chunks.push(x); mic.length = x.length; } };
     mic.last = n => {
       const out = new Float32Array(Math.min(n, mic.length));
       for (let i = chunks.length - 1, end = out.length; i >= 0 && end > 0; i--) {
@@ -354,43 +384,82 @@
     }
   }
 
-  // Records the user until they stop speaking, then repeats it in real animal sounds
+  // Hands-free talking: waits for a phrase, answers it in the animal's voice, and waits for the next one until Stop is pressed.
+  // A phrase said before is recognized by the owner's voice; any other becomes real animal sounds with the same rhythm.
   async function speak() {
-    const me = session = { stop: false };
-    let mic = null;
+    const me = session = { stop: false, handsfree: true, next: null };
+    let mic = null, awake = null;
     stopSound(); unlockSound();
-    phrase = null; taught = null;
+    phrase = null; taught = null; spoken = null;
     try {
       go('loading');
-      mic = await openMic(true);
+      const opening = openMic(true);
+      navigator.wakeLock?.request('screen').then(w => { awake = w; if (me.stop || session !== me) w.release(); }, () => {});
+      mic = await opening;
       if (session !== me) return;
       go('speaking');
-      const begin = performance.now();
-      let first = 0, latest = 0, noise = 0.01, level = 0;
+      let quiet = performance.now(), noise = 0.008;
       while (!me.stop) {
-        await wait(50);
+        // Wait for a phrase
+        let first = 0, latest = 0, level = 0;
+        mic.keep(0); mic.peak = 0;
+        while (!me.stop && !me.next) {
+          await wait(50);
+          if (session !== me) return;
+          const now = performance.now(), peak = mic.peak; mic.peak = 0;
+          level = Math.max(Math.min(1, peak * 3), level * 0.8);
+          setLevel(level);
+          if (peak > Math.max(0.02, noise * 3)) { latest = now; first ||= now; }
+          else if (!first) { noise = noise * 0.9 + peak * 0.1; if (mic.length > mic.rate * 2) mic.keep(mic.rate); }
+          if (first && (now - latest > 800 || now - first > 10000)) break;
+          if (!first && now - quiet > 300000) me.stop = true; // nobody has spoken for five minutes
+        }
+        if (me.stop) break;
+        if (me.next) {
+          const n = me.next; me.next = null;
+          if (!await sound(n.notes, n.name, me)) return;
+        } else {
+          const samples = mic.last(Math.round(((performance.now() - first) / 1000 + 0.35) * mic.rate));
+          if (latest - first > 9000) noise = Math.min(0.2, noise * 2); // steady noise, not a phrase
+          const parts = await Engine.speech(samples, mic.rate);
+          if (session !== me) return;
+          if (!parts.length || (Engine.ready && !await Engine.isSpeech(samples, mic.rate))) continue; // noise, or the pet itself
+          const print = await Engine.print(samples, mic.rate);
+          const examples = Object.fromEntries(Object.keys(known).filter(k => SOUNDS()[k]).map(k => [k, known[k].map(Engine.unpack)]));
+          const m = print ? Engine.match(print, examples) : { sure: false };
+          if (session !== me) return;
+          spoken = { print, phrase: m.sure ? m.phrase : null, guess: m.phrase, saved: null }; // the best guess is offered first
+          taught = animal === 'parrot' ? await Voice.repeatVoice(samples, mic.rate, parts) : null;
+          if (session !== me) return;
+          if (!await sound(m.sure ? SOUNDS()[m.phrase] : Voice.fromSpeech(parts, animal), spoken.phrase, me)) return;
+        }
         if (session !== me) return;
-        const now = performance.now(), peak = mic.peak; mic.peak = 0;
-        level = Math.max(Math.min(1, peak * 3), level * 0.8);
-        setLevel(level);
-        if (peak > Math.max(0.03, noise * 3)) { latest = now; first ||= now; }
-        else if (!first) noise = noise * 0.8 + peak * 0.2;
-        if (first && now - latest > 1200) break;
-        if (now - begin > (first ? 12000 : 8000)) break;
+        quiet = performance.now();
+        if (!me.stop) go('speaking');
+        await wait(250); // the end of our own sound must not be heard as a phrase
       }
-      const samples = mic.last(mic.length), rate = mic.rate;
-      mic.close(); mic = null;
-      const parts = samples.length ? await Engine.speech(samples, rate) : [];
-      if (session !== me) return;
-      if (!parts.length) return go('unheard');
-      if (animal === 'parrot') taught = await Voice.repeatVoice(samples, rate, parts);
-      if (session !== me) return;
-      play(Voice.fromSpeech(parts, animal), null);
+      session = null;
+      go(notes && spoken ? 'said' : 'idle');
     } catch (e) {
-      if (session === me) micProblem(e);
+      if (session === me) { session = null; micProblem(e); }
     } finally {
-      mic?.close();
+      mic?.close(); awake?.release().catch(() => {});
     }
+  }
+  const SOUNDS = () => ({ ...Voice.SETS[animal].say, ...Voice.SETS[animal].lure });
+
+  // The owner taps what they have just said: remembered as an example of their voice, and said again properly
+  function meant(k) {
+    if (spoken.print && spoken.saved !== k) {
+      const text = Engine.pack(spoken.print);
+      if (spoken.saved) { known[spoken.saved] = known[spoken.saved].filter(t => t !== text); if (!known[spoken.saved].length) delete known[spoken.saved]; }
+      known[k] = [...(known[k] || []), text].slice(-5);
+      spoken.saved = k;
+      store.set('voice', known);
+    }
+    spoken.phrase = k;
+    session.next = { notes: SOUNDS()[k], name: k };
+    stopSound();
   }
 
   async function openFile(file) {
@@ -412,13 +481,15 @@
   }
 
   $('main').onclick = () => {
-    if (state === 'playing') { stopSound(); go('said'); }
+    if (session?.handsfree && LIVE.includes(state)) { session.stop = true; stopSound(); }
+    else if (state === 'playing') stopSound();
     else if (LIVE.includes(state)) session.stop = true;
     else if (mode === 'talk') speak();
     else listen();
   };
   $('pick').onclick = () => $('file').click();
   $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
+  $('forget').onclick = () => { for (const k of Object.keys(known)) if (texts().phrases[k]) delete known[k]; store.set('voice', known); render(); };
   $('clear').onclick = () => { history = history.filter(h => !mine(h)); store.set('history', history); render(); };
   document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { lang = b.dataset.lang; store.set('lang', lang); render(); });
   const tabs = [...document.querySelectorAll('[data-tab]')];
@@ -434,7 +505,7 @@
   // Leaving the app turns the microphone and sound off. Phones often break old sound players, so a new one is made on return.
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
-    if (LIVE.includes(state)) { session = null; stopSound(); go(state === 'playing' ? 'said' : 'idle'); }
+    if (LIVE.includes(state)) { const after = state === 'playing' ? 'said' : 'idle'; session = null; stopSound(); go(after); }
     if (!playing) { player?.close(); player = null; }
   });
 
