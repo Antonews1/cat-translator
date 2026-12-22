@@ -34,6 +34,9 @@ h2{font-size:clamp(25px,6.4vw,38px);font-weight:800;line-height:1.18;overflow-wr
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{padding:6px 16px;border:2px solid var(--ink);border-radius:22px;font-size:15px;font-weight:600;line-height:1.25}
 .chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.chips .rate{display:flex;align-items:center;gap:8px}
+.thumb{width:22px;height:22px;fill:currentColor;flex:none}.thumb.down{transform:rotate(180deg)}
+#history .thumb{width:14px;height:14px;vertical-align:-2px}#rated{margin:2px 0 12px}
 @media(hover:hover){.chips button:hover:not([aria-pressed=true]){background:#fff0c4}#main:hover{background:#ff809f}}
 
 .pet{position:relative;margin-bottom:-1px;width:min(100%,400px)}

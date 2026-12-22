@@ -44,6 +44,19 @@
     return b;
   }
 
+  function thumb(up) {
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('class', up ? 'thumb' : 'thumb down'); svg.setAttribute('aria-hidden', 'true');
+    path.setAttribute('d', 'M2 10h4v11H2zM8 21V10l5-8c1.6 0 2.6 1.3 2.3 2.9L14.5 9H20c1.5 0 2.4 1.3 2 2.700l-2.200 7.600c-.3 1-1.200 1.700-2.300 1.700z');
+    svg.append(path);
+    return svg;
+  }
+  function thumbChip(up) {
+    const b = chip('', entry.r === up, () => rate(up));
+    b.className = 'rate'; b.append(thumb(up), up ? TEXTS[lang].right : TEXTS[lang].wrong);
+    return b;
+  }
+
   const LIVE = ['listening', 'hearing', 'speaking', 'playing'], BUSY = ['loading', 'thinking'];
 
   function render() {
@@ -79,6 +92,7 @@
       sound = `${T.sounds[soundOf(result.meaning)]} · ${T.sure[result.confidence]}`;
       if (ASK.includes(result.meaning)) groups.push([T.ask, Object.keys(T.context).map(k =>
         chip(T.context[k], context === k, () => { context = context === k ? null : k; updateEntry(); render(); }))]);
+      groups.push([entry.r === undefined ? T.rate : T.noted, [thumbChip(1), thumbChip(0)]]);
     } else if (state === 'none') {
       const x = heardLabel();
       if (heard === 'Silence') text = T.quiet + ' ' + text;
@@ -113,7 +127,14 @@
     }));
     $('empty').hidden = history.length > 0;
     $('clear').hidden = !history.length;
-    $('history').replaceChildren(...history.map(h => row(T.meanings[h.m]?.[0] || '', `${T.sounds[h.s] || ''} · ${when(h.t)}`)));
+    const rated = history.filter(h => h.r !== undefined);
+    $('rated').hidden = !rated.length;
+    $('rated').textContent = T.rated.replace('{a}', rated.filter(h => h.r).length).replace('{b}', rated.length);
+    $('history').replaceChildren(...history.map(h => {
+      const li = row(T.meanings[h.m]?.[0] || '', `${T.sounds[h.s] || ''} · ${when(h.t)}`);
+      if (h.r !== undefined) li.lastChild.append(' · ', thumb(h.r), ' ' + (h.r ? T.right : T.wrong));
+      return li;
+    }));
     renderInstall();
   }
   function row(title, detail) {
@@ -149,9 +170,16 @@
     go('result');
   }
   function updateEntry() {
-    if (!history.includes(entry)) return;
     entry.m = finalMeaning();
+    delete entry.r; // the rating was for the previous meaning
     store.set('history', history);
+  }
+
+  // The owner's verdict on the shown meaning; a second tap on the same thumb takes it back
+  function rate(up) {
+    if (entry.r === up) delete entry.r; else entry.r = up;
+    store.set('history', history);
+    render();
   }
 
   async function translate(samples, rate, me) {
