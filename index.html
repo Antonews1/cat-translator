@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Cat translator</title>
-<meta name="description" content="Explains what your cat is saying and plays real sounds cats react to, in Georgian or English.">
-<meta name="theme-color" content="#ffc42e">
+<title>Animal translator</title>
+<meta name="description" content="Explains what your cat or parrot is saying and plays real sounds they may react to, in Georgian or English.">
+<meta name="theme-color" content="#1a1613">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<meta name="apple-mobile-web-app-title" content="Cat talk">
+<meta name="apple-mobile-web-app-title" content="Animal talk">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body data-mode="translate" data-state="idle" data-mood="calm">
+<body data-animal="cat" data-mode="translate" data-state="idle" data-mood="calm">
 <header>
   <div class="bar">
     <h1 data-t="title"></h1>
@@ -23,9 +23,13 @@
       <button id="lang-en" type="button" data-lang="en" lang="en">English</button>
     </div>
   </div>
+  <div class="tabs" role="tablist">
+    <button id="tab-cat" type="button" role="tab" data-tab="cat" data-t="tabCat" aria-controls="panel"></button>
+    <button id="tab-parrot" type="button" role="tab" data-tab="parrot" data-t="tabParrot" aria-controls="panel"></button>
+  </div>
 </header>
 
-<main>
+<main id="panel" role="tabpanel">
   <div class="side">
   <div class="modes" role="group">
     <button id="mode-translate" type="button" data-mode-to="translate" data-t="modeTranslate"></button>
@@ -42,7 +46,7 @@
   </div>
 
   <section class="pet">
-    <svg viewBox="0 0 400 400" aria-hidden="true">
+    <svg class="is-cat" viewBox="0 0 400 400" aria-hidden="true">
       <path class="fur tail" d="M318 400c60-20 74-92 44-146-10-18-34-8-26 12 16 42 4 80-48 104z"/>
       <path class="fur" d="M60 400c0-92 40-160 140-160s140 68 140 160z"/>
       <g class="face">
@@ -61,6 +65,25 @@
         <path class="line" d="M200 228v6q-3 13-24 11M200 234q3 13 24 11"/>
         <path class="line" d="M112 208l-74-14M112 220l-76 6M288 208l74-14M288 220l76 6"/>
       </g>
+    </svg>
+    <svg class="is-parrot" viewBox="0 0 400 400" aria-hidden="true">
+      <path class="tailfeather" d="M286 330c50 0 92-26 112-66-4 58-34 108-88 132z"/>
+      <path class="fur" d="M62 400c0-96 44-166 138-166s138 70 138 166z"/>
+      <path class="wing" d="M62 400c-14-62 2-124 50-152 14 54 6 108-14 152zM338 400c14-62-2-124-50-152-14 54-6 108 14 152z"/>
+      <g class="crest"><path d="M196 70c-30-8-52-30-54-60 30 4 52 26 54 60z"/><path d="M204 70c30-8 52-30 54-60-30 4-52 26-54 60z"/><path d="M200 74c-20-18-20-50 0-72 20 22 20 54 0 72z"/></g>
+      <path class="fur" d="M200 54c74 0 118 46 118 108s-48 106-118 106S82 224 82 162 126 54 200 54z"/>
+      <ellipse class="patch" cx="137" cy="150" rx="41" ry="38"/><ellipse class="patch" cx="263" cy="150" rx="41" ry="38"/>
+      <circle class="cheek" cx="118" cy="212" r="16"/><circle class="cheek" cx="282" cy="212" r="16"/>
+      <g class="eyes open">
+        <circle class="iris" cx="140" cy="150" r="22"/><circle class="iris" cx="260" cy="150" r="22"/>
+        <circle class="bead" cx="140" cy="150" r="12"/><circle class="bead" cx="260" cy="150" r="12"/>
+        <circle class="glint" cx="146" cy="144" r="4.5"/><circle class="glint" cx="266" cy="144" r="4.5"/>
+      </g>
+      <g class="eyes shut"><path d="M118 154q22 22 44 0M238 154q22 22 44 0"/></g>
+      <g class="brows"><path d="M118 110l52 20M282 110l-52 20"/></g>
+      <ellipse class="mouth" cx="200" cy="246" rx="20" ry="18"/>
+      <path class="beak" d="M200 142c30 0 46 20 44 48-2 28-24 48-44 66-20-18-42-38-44-66-2-28 14-48 44-48z"/>
+      <path class="nostril" d="M182 166h.1M218 166h.1"/>
     </svg>
     <button id="main" type="button"><span id="level"></span><span id="main-label"></span></button>
   </section>
@@ -97,6 +120,7 @@
 </div>
 
 <script src="texts.js"></script>
+<script src="texts-parrot.js"></script>
 <script src="engine.js"></script>
 <script src="voice.js"></script>
 <script src="app.js"></script>

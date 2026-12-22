@@ -6,30 +6,44 @@
   };
 
   let lang = store.get('lang', /^ka/.test(navigator.language) ? 'ka' : 'en');
-  let mode = store.get('mode', 'translate');
+  let animal = store.get('animal', 'cat'), mode = store.get('mode', 'translate');
   let history = store.get('history', []).filter(h => h.a !== 'dog');
   let tally = store.get('tally', {}); // sound -> [times the cat reacted, times asked]
   let state = 'idle', session = null;
   let result = null, heard = null, context = null, entry = null; // translating
-  let notes = null, phrase = null, answered = false; // talking
+  let notes = null, phrase = null, answered = false, taught = null; // talking; taught = the person's own word, kept only until the next one
 
-  const MOOD = { purr: 'happy', petted: 'happy', home: 'happy', hiss: 'angry', growl: 'angry', enough: 'angry', sad: 'worried', yowl: 'worried', urgent: 'worried' };
-  // Meanings whose sound is not simply a meow
-  const soundOf = m => ['purr', 'hiss', 'growl', 'yowl', 'trill'].includes(m) ? m : 'meow';
-  // Meanings that depend on the situation, so the app asks about it
-  const ASK = ['trill', 'hello', 'want', 'sad', 'urgent'];
-  const MANUAL = { meow: 'hello', purr: 'purr', hiss: 'hiss', growl: 'growl' };
-  const SOUNDS = { ...CatVoice.PHRASES, ...CatVoice.LURES };
+  // What differs between the animals. ask = meanings that depend on the situation, so the app asks about it;
+  // manual = what the owner can choose when a sound was not recognized; soundOf = the sound behind a meaning
+  const PETS = {
+    cat: {
+      mood: { purr: 'happy', petted: 'happy', home: 'happy', hiss: 'angry', growl: 'angry', enough: 'angry', sad: 'worried', yowl: 'worried', urgent: 'worried' },
+      soundOf: m => ['purr', 'hiss', 'growl', 'yowl', 'trill'].includes(m) ? m : 'meow',
+      ask: ['trill', 'hello', 'want', 'sad', 'urgent'],
+      manual: { meow: 'hello', purr: 'purr', hiss: 'hiss', growl: 'growl' },
+      pause: 1300
+    },
+    parrot: {
+      mood: { chatter: 'happy', grind: 'happy', play: 'happy', back: 'happy', growl: 'angry', scream: 'worried', left: 'worried', strange: 'worried', calling: 'worried' },
+      soundOf: m => m,
+      ask: ['contact', 'calling', 'scream', 'whistle'],
+      manual: { contact: 'contact', chatter: 'chatter', whistle: 'whistle', scream: 'scream', talk: 'talk', growl: 'growl', grind: 'grind' },
+      pause: 2000 // parrots leave longer gaps between calls
+    }
+  };
+  if (!PETS[animal]) animal = 'cat';
+  const texts = () => animal === 'cat' ? TEXTS[lang] : { ...TEXTS[lang], ...TEXTS[lang][animal] };
+  const mine = h => (h.a || 'cat') === animal; // entries from before the parrot have no animal
 
   // The situation says more about a meow than its melody does
   const finalMeaning = () => !context ? result.meaning
     : context === 'petted' && result.meaning === 'sad' ? 'enough' : context;
 
   function heardLabel() {
-    const kinds = { speech: /speech|narration|conversation|laugh/i, baby: /baby|crying/i, dog: /dog|bark|whimper|bow-wow/i,
+    const kinds = { speech: /speech|narration|conversation|laugh/i, baby: /baby|crying/i, dog: /dog|bark|whimper|bow-wow/i, cat: /^cat$/i,
       bird: /bird|chirp|crow|fowl|chicken|rooster|pigeon|owl/i, music: /music|sing|guitar|piano/i };
     const k = Object.keys(kinds).find(k => kinds[k].test(heard || ''));
-    return k && TEXTS[lang].other[k];
+    return k && k !== animal && TEXTS[lang].other[k];
   }
 
   function group(title, chips) {
@@ -60,44 +74,55 @@
   const LIVE = ['listening', 'hearing', 'speaking', 'playing'], BUSY = ['loading', 'thinking'];
 
   function render() {
-    const T = TEXTS[lang], talk = mode === 'talk';
+    const T = texts(), P = PETS[animal], S = Voice.SETS[animal], talk = mode === 'talk';
     document.documentElement.lang = lang;
     document.title = T.title;
     document.querySelectorAll('[data-t]').forEach(e => e.textContent = T[e.dataset.t]);
     document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
     document.querySelectorAll('[data-mode-to]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modeTo === mode));
 
-    Object.assign(body.dataset, { mode, state, mood: 'calm' });
+    document.querySelectorAll('[data-tab]').forEach(b => {
+      b.setAttribute('aria-selected', b.dataset.tab === animal);
+      b.tabIndex = b.dataset.tab === animal ? 0 : -1;
+    });
+    $('panel').setAttribute('aria-labelledby', 'tab-' + animal);
+
+    Object.assign(body.dataset, { animal, mode, state, mood: 'calm' });
     let sound = '', groups = [];
     let [head, text] = T[state] || ['', ''];
 
     if (talk) {
       if (state === 'idle') [head, text] = T.talk;
       if (state === 'playing' || state === 'said') {
-        const words = CatVoice.words(notes);
-        sound = phrase ? T.phrases[phrase][0] : T.yourWords;
+        const words = Voice.words(notes), own = words[0] === 'voice';
+        sound = own ? T.teachName : phrase ? T.phrases[phrase][0] : T.yourWords;
         head = words.slice(0, 5).map((w, i) => i ? T.words[w].toLowerCase() : T.words[w]).join(', ') + (words.length > 5 ? '…' : '!');
-        text = phrase ? T.phrases[phrase][1] : '';
+        text = own ? T.teachText : phrase ? T.phrases[phrase][1] : '';
       }
       if (state === 'said') groups.push(answered ? [T.noted, []] : [T.react, [chip(T.yes, null, () => answer(1)), chip(T.no, null, () => answer(0))]]);
       if (!BUSY.includes(state) && state !== 'speaking') {
-        const pick = o => Object.keys(o).map(k => chip(T.phrases[k][0], k === phrase, () => play(SOUNDS[k], k)));
-        if (state === 'said' && !phrase) groups.push(['', [chip(T.replay, null, () => play(notes, null))]]);
-        groups.push([T.say, pick(CatVoice.PHRASES)], [T.lure, pick(CatVoice.LURES)]);
+        const pick = o => Object.keys(o).map(k => chip(T.phrases[k][0], k === phrase, () => play(o[k], k)));
+        if (state === 'said' && !phrase) {
+          const again = [chip(T.replay, null, () => play(notes, null))];
+          if (animal === 'parrot' && taught && notes !== taught) again.push(chip(T.teach, null, () => play(taught, null)));
+          groups.push(['', again]);
+        }
+        groups.push([T.say, pick(S.say)], [T.lure, pick(S.lure)]);
       }
     } else if (state === 'result') {
       const m = finalMeaning();
       [head, text] = T.meanings[m];
-      body.dataset.mood = MOOD[m] || 'calm';
-      sound = `${T.sounds[soundOf(result.meaning)]} · ${T.sure[result.confidence]}`;
-      if (ASK.includes(result.meaning)) groups.push([T.ask, Object.keys(T.context).map(k =>
+      body.dataset.mood = P.mood[m] || 'calm';
+      sound = `${T.sounds[P.soundOf(result.meaning)]} · ${T.sure[result.confidence]}`;
+      if (P.ask.includes(result.meaning)) groups.push([T.ask, Object.keys(T.context).map(k =>
         chip(T.context[k], context === k, () => { context = context === k ? null : k; updateEntry(); render(); }))]);
       groups.push([entry.r === undefined ? T.rate : T.noted, [thumbChip(1), thumbChip(0)]]);
     } else if (state === 'none') {
       const x = heardLabel();
       if (heard === 'Silence') text = T.quiet + ' ' + text;
+      else if (animal === 'parrot' && x === T.other.speech) text = T.isSpeech;
       else if (x) text = T.soundsLike.replace('{x}', x) + ' ' + text;
-      groups.push(['', Object.keys(MANUAL).map(k => chip(T.sounds[k], null, () => show({ meaning: MANUAL[k], confidence: 'manual' })))]);
+      groups.push(['', Object.keys(P.manual).map(k => chip(T.sounds[k], null, () => show({ meaning: P.manual[k], confidence: 'manual' })))]);
     }
 
     $('sound').hidden = !sound; $('sound').textContent = sound;
@@ -119,18 +144,19 @@
     const best = Object.entries(tally).filter(([k, v]) => T.phrases[k] && v[1]).sort(([, a], [, b]) => (b[0] + 1) / (b[1] + 2) - (a[0] + 1) / (a[1] + 2));
     $('likes-empty').hidden = best.length > 0;
     $('likes-list').replaceChildren(...best.map(([k, [a, b]]) => row(T.phrases[k][0], T.score.replace('{a}', a).replace('{b}', b))));
-    $('credit-list').replaceChildren(...CatVoice.CREDITS.map(c => {
+    $('credit-list').replaceChildren(...Voice.credits(animal).map(c => {
       const li = document.createElement('li'), a = document.createElement('a');
       a.href = c.page; a.target = '_blank'; a.rel = 'noopener'; a.textContent = c.name;
       li.append(a, ` · ${c.by} · ${c.license}`);
       return li;
     }));
-    $('empty').hidden = history.length > 0;
-    $('clear').hidden = !history.length;
-    const rated = history.filter(h => h.r !== undefined);
+    const list = history.filter(mine);
+    $('empty').hidden = list.length > 0;
+    $('clear').hidden = !list.length;
+    const rated = list.filter(h => h.r !== undefined);
     $('rated').hidden = !rated.length;
     $('rated').textContent = T.rated.replace('{a}', rated.filter(h => h.r).length).replace('{b}', rated.length);
-    $('history').replaceChildren(...history.map(h => {
+    $('history').replaceChildren(...list.map(h => {
       const li = row(T.meanings[h.m]?.[0] || '', `${T.sounds[h.s] || ''} · ${when(h.t)}`);
       if (h.r !== undefined) li.lastChild.append(' · ', thumb(h.r), ' ' + (h.r ? T.right : T.wrong));
       return li;
@@ -153,19 +179,19 @@
 
   const go = s => { state = s; render(); };
 
-  // Switches between the two options; anything still running is dropped
-  function choose(m) {
+  // Switches the animal or the option; anything still running is dropped
+  function choose(a, m) {
     session = null; stopSound();
-    mode = m; phrase = null; context = null;
-    store.set('mode', m);
+    animal = a; mode = m; phrase = null; context = null; taught = null;
+    store.set('animal', a); store.set('mode', m);
     go('idle');
-    if (m === 'talk') CatVoice.preload().catch(() => {}); // so that the sounds start at once
+    if (m === 'talk') Voice.preload(a).catch(() => {}); // so that the sounds start at once
   }
 
   function show(r) {
     result = r; context = null;
-    entry = { m: r.meaning, s: soundOf(r.meaning), t: Date.now() };
-    history = [entry, ...history].slice(0, 40);
+    entry = { a: animal, m: r.meaning, s: PETS[animal].soundOf(r.meaning), t: Date.now() };
+    history = [entry, ...history.filter(mine).slice(0, 39), ...history.filter(h => !mine(h))].sort((p, q) => q.t - p.t);
     store.set('history', history);
     go('result');
   }
@@ -185,12 +211,12 @@
   async function translate(samples, rate, me) {
     go('thinking');
     await new Promise(r => setTimeout(r, 30)); // let the screen update first
-    const r = await CatEngine.analyze(samples, rate);
+    const r = await Engine.analyze(samples, rate, animal);
     if (session !== me) return;
     if (r.found) show(r); else { heard = r.heard; go('none'); }
   }
 
-  // ---- Playing cat sounds ----
+  // ---- Playing animal sounds ----
   let player = null, playing = null;
   function unlockSound() { // must happen inside a click, or phones stay silent
     audioFor('playback');
@@ -207,11 +233,11 @@
     notes = list; phrase = name; answered = !name;
     let samples;
     const slow = setTimeout(() => { if (session === me) go('loading'); }, 150);
-    try { samples = await CatVoice.make(list); }
+    try { samples = await Voice.make(list); }
     catch (e) { console.error(e); if (session === me) go('nosound'); return; }
     finally { clearTimeout(slow); }
     if (session !== me) return;
-    const buf = player.createBuffer(1, samples.length, CatVoice.RATE);
+    const buf = player.createBuffer(1, samples.length, Voice.RATE);
     buf.copyToChannel(samples, 0);
     const src = playing = player.createBufferSource(), meter = player.createAnalyser(), wave = new Float32Array(512);
     src.buffer = buf; src.connect(meter).connect(player.destination);
@@ -281,7 +307,7 @@
       : e.name === 'NotFoundError' || e.name === 'NotReadableError' ? 'nomic' : 'offline');
   }
 
-  // Listens until a cat is heard and finishes, the user presses Stop, or 20 seconds pass
+  // Listens until the animal is heard and finishes, the user presses Stop, or 20 seconds pass
   async function listen() {
     const me = session = { stop: false };
     let mic = null;
@@ -289,7 +315,7 @@
       go('loading');
       const opening = openMic(false);
       opening.catch(() => {}); // reported below
-      try { await CatEngine.load(); }
+      try { await Engine.load(); }
       catch { opening.then(m => m.close(), () => {}); if (session === me) go('offline'); return; }
       mic = await opening;
       if (session !== me) return;
@@ -305,14 +331,14 @@
         setLevel(level);
         if (now >= next) {
           next = now + 400;
-          const yes = await CatEngine.hearsCat(mic.last(mic.rate), mic.rate);
+          const yes = await Engine.hears(mic.last(mic.rate), mic.rate, animal);
           if (session !== me) return;
           if (yes) {
             latest = now;
             if (!first) { first = now; go('hearing'); }
           }
         }
-        if (first && (now - latest > 1300 || now - first > 6000)) break;
+        if (first && (now - latest > PETS[animal].pause || now - first > 6000)) break;
         if (!first && now - begin > 20000) break;
       }
       // From just before the first sound; with none found, the last few seconds
@@ -328,12 +354,12 @@
     }
   }
 
-  // Records the user until they stop speaking, then repeats it in real meows
+  // Records the user until they stop speaking, then repeats it in real animal sounds
   async function speak() {
     const me = session = { stop: false };
     let mic = null;
     stopSound(); unlockSound();
-    phrase = null;
+    phrase = null; taught = null;
     try {
       go('loading');
       mic = await openMic(true);
@@ -354,10 +380,12 @@
       }
       const samples = mic.last(mic.length), rate = mic.rate;
       mic.close(); mic = null;
-      const parts = samples.length ? await CatEngine.speech(samples, rate) : [];
+      const parts = samples.length ? await Engine.speech(samples, rate) : [];
       if (session !== me) return;
       if (!parts.length) return go('unheard');
-      play(CatVoice.fromSpeech(parts), null);
+      if (animal === 'parrot') taught = await Voice.repeatVoice(samples, rate, parts);
+      if (session !== me) return;
+      play(Voice.fromSpeech(parts, animal), null);
     } catch (e) {
       if (session === me) micProblem(e);
     } finally {
@@ -378,7 +406,7 @@
       for (let i = 0; i < d.length; i++) mono[i] += d[i] / buf.numberOfChannels;
     }
     try {
-      await CatEngine.load();
+      await Engine.load();
       if (session === me) await translate(mono, buf.sampleRate, me);
     } catch (e) { console.error(e); if (session === me) go('offline'); }
   }
@@ -391,9 +419,17 @@
   };
   $('pick').onclick = () => $('file').click();
   $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
-  $('clear').onclick = () => { history = []; store.set('history', history); render(); };
+  $('clear').onclick = () => { history = history.filter(h => !mine(h)); store.set('history', history); render(); };
   document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { lang = b.dataset.lang; store.set('lang', lang); render(); });
-  document.querySelectorAll('[data-mode-to]').forEach(b => b.onclick = () => { if (b.dataset.modeTo !== mode) choose(b.dataset.modeTo); });
+  const tabs = [...document.querySelectorAll('[data-tab]')];
+  tabs.forEach((b, i) => {
+    b.onclick = () => { if (b.dataset.tab !== animal) choose(b.dataset.tab, mode); };
+    b.onkeydown = e => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (step) { const o = tabs[(i + step + tabs.length) % tabs.length]; o.click(); o.focus(); }
+    };
+  });
+  document.querySelectorAll('[data-mode-to]').forEach(b => b.onclick = () => { if (b.dataset.modeTo !== mode) choose(animal, b.dataset.modeTo); });
 
   // Leaving the app turns the microphone and sound off. Phones often break old sound players, so a new one is made on return.
   document.addEventListener('visibilitychange', () => {
@@ -427,7 +463,7 @@
       if (!sw.controller) await Promise.race([ready, wait(4000)]);
       if (installed) navigator.storage?.persist?.().catch(() => {});
     }
-    await CatEngine.load().catch(() => {});
-    await CatVoice.preload().catch(() => {});
+    await Engine.load().catch(() => {});
+    for (const a of [animal, ...Object.keys(PETS).filter(a => a !== animal)]) await Voice.preload(a).catch(() => {});
   })();
 }

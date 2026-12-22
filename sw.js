@@ -1,6 +1,6 @@
 // Keeps the app and the sound model and recordings on the device, so it also works offline after the first visit.
-const APP = 'cat-app-v5', LIB = 'cat-lib-v1';
-const FILES = ['./', 'index.html', 'styles.css', 'texts.js', 'engine.js', 'voice.js', 'app.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
+const APP = 'cat-app-v6', LIB = 'cat-lib-v1';
+const FILES = ['./', 'index.html', 'styles.css', 'texts.js', 'texts-parrot.js', 'engine.js', 'voice.js', 'app.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 const HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'upload.wikimedia.org'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

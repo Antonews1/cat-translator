@@ -1,8 +1,8 @@
-// Sound recognition. Two steps:
-//  1. YAMNet (Google's audio model, 521 sound classes) decides whether a cat is heard and which sound it makes.
+// Sound recognition for cats and parrots. Two steps:
+//  1. YAMNet (Google's audio model, 521 sound classes) decides whether the animal is heard and which sound it makes.
 //  2. For meows, pitch, length and melody are measured to choose the most likely meaning.
 // Everything runs on the device; audio is never uploaded.
-const CatEngine = (() => {
+const Engine = (() => {
   const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-audio@0.10.21';
   const MODEL = 'https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite';
   const RATE = 16000, WINDOW = 15600, HOP = 3900;
@@ -60,9 +60,15 @@ const CatEngine = (() => {
   }
   const THRESHOLD = 0.25;
 
+  // The model knows no parrots, only birds in general, and it hears many parrot screams as crows, hens or ducks
+  const BIRDS = ['Bird', 'Bird vocalization, bird call, bird song', 'Chirp, tweet', 'Squawk', 'Crow', 'Caw', 'Fowl', 'Chicken, rooster', 'Cluck',
+    'Turkey', 'Gobble', 'Duck', 'Quack', 'Goose', 'Honk', 'Pigeon, dove', 'Coo', 'Owl', 'Hoot', 'Whistling', 'Whistle'];
+  const birdScore = s => Math.max(...BIRDS.map(k => g(s, k)));
+  const SCORE = { cat: catScore, parrot: birdScore };
+
   // Quick check used while listening
-  async function hearsCat(samples, rate) {
-    return catScore(scoreWindow(normalize(await resample(samples, rate)))) >= THRESHOLD;
+  async function hears(samples, rate, animal) {
+    return SCORE[animal](scoreWindow(normalize(await resample(samples, rate)))) >= THRESHOLD;
   }
 
   const median = a => { const b = [...a].sort((p, q) => p - q); return b[b.length >> 1]; };
@@ -129,44 +135,114 @@ const CatEngine = (() => {
     return main.change < -2 ? 'sad' : 'want';
   }
 
+  // ---- Parrots ----
+  // Loudness, main frequency and purity of tone for every 10 ms, above 600 Hz (below is mostly room noise)
+  const N = 512, HANN = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+  function fft(re, im) {
+    for (let i = 1, j = 0; i < N; i++) {
+      let b = N >> 1;
+      for (; j & b; b >>= 1) j ^= b;
+      j ^= b;
+      if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+    }
+    for (let l = 2; l <= N; l <<= 1) for (let k = 0; k < l / 2; k++) {
+      const c = Math.cos(-2 * Math.PI * k / l), d = Math.sin(-2 * Math.PI * k / l);
+      for (let p = k; p < N; p += l) {
+        const q = p + l / 2, tr = re[q] * c - im[q] * d, ti = re[q] * d + im[q] * c;
+        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+      }
+    }
+  }
+  function spectrum(x) {
+    const low = Math.round(600 / RATE * N), out = [];
+    for (let i = 0; i + N <= x.length; i += 160) {
+      const re = new Float64Array(N), im = new Float64Array(N);
+      for (let k = 0; k < N; k++) re[k] = x[i + k] * HANN[k];
+      fft(re, im);
+      let sum = 1e-12, best = low, top = 0, near = 0;
+      const p = k => re[k] ** 2 + im[k] ** 2;
+      for (let k = low; k < N / 2; k++) { const v = p(k); sum += v; if (v > top) { top = v; best = k; } }
+      for (let k = Math.max(low, best - 2); k <= best + 2 && k < N / 2; k++) near += p(k);
+      out.push({ t: i / RATE, loud: Math.sqrt(sum), pitch: best * RATE / N, tone: near / sum });
+    }
+    return out;
+  }
+  // Separate notes of a bird: { at, length, pitch, tone }
+  function notes(x, inside) {
+    const frames = spectrum(x).filter(f => inside(f.t)), sorted = frames.map(f => f.loud).sort((a, b) => a - b);
+    if (!frames.length) return [];
+    const peak = sorted[Math.floor(sorted.length * 0.98)], quiet = sorted[Math.floor(sorted.length * 0.15)];
+    const limit = Math.max(peak * 0.15, Math.min(quiet * 2.5, peak * 0.5)), segs = [];
+    let cur = null, gap = 0;
+    for (const f of frames) {
+      if (f.loud > limit) { if (!cur) segs.push(cur = []); cur.push(f); gap = 0; }
+      else if (cur && ++gap > 3) cur = null;
+    }
+    return segs.filter(q => q.length > 2).map(q => ({ at: q[0].t, length: q.length / 100, pitch: median(q.map(f => f.pitch)), tone: median(q.map(f => f.tone)) }));
+  }
+
+  function parrotMeaning(list, avg, top) {
+    if (Math.max(avg('Growling'), avg('Hiss')) > 0.25) return 'growl';
+    if (!list.length) return 'contact';
+    const long = list.reduce((a, b) => b.length > a.length ? b : a), pitch = median(list.map(n => n.pitch));
+    const time = Math.max(1, list.at(-1).at + list.at(-1).length - list[0].at), pace = list.length / time;
+    const pure = list.filter(n => n.length >= 0.2 && n.tone > 0.5);
+    // A whistle is one clean tone; a scream is long, rough and lower than chirping
+    if (Math.max(g(top, 'Whistling'), g(top, 'Whistle')) > 0.2 && pure.length >= list.length / 2) return 'whistle';
+    const rough = list.filter(n => n.length >= 0.28 && n.tone < 0.62 && n.pitch < 2700);
+    if (rough.length && pitch < 2700 && rough.length >= list.length / 4) return 'scream';
+    if (g(top, 'Squawk') > 0.4 && long.length >= 0.25) return 'scream';
+    if (list.length <= 3) return 'contact';
+    // The same note again and again is calling; notes that keep changing are contented chatter
+    const spread = (f) => { const v = list.map(f), m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); };
+    const varied = spread(n => 12 * Math.log2(n.pitch)) / 4 + spread(n => Math.log2(n.length)) / 0.8;
+    return varied > 1 ? 'chatter' : pace > 0.7 ? 'calling' : 'contact';
+  }
+
   // Full analysis of a recording. Returns { found: true, meaning, confidence, ... }
   // or { found: false, heard }, where heard is what the sound was instead
-  async function analyze(samples, rate) {
+  async function analyze(samples, rate, animal = 'cat') {
     await load();
     const x = normalize((await resample(samples, rate)).slice(0, RATE * 30));
     const windows = [];
     for (let i = 0; i === 0 || i + WINDOW / 2 < x.length; i += HOP) {
       const s = scoreWindow(x.subarray(i));
-      windows.push({ t: i / RATE, s, score: catScore(s) });
+      windows.push({ t: i / RATE, s, score: SCORE[animal](s) });
     }
     const top = {};
     for (const w of windows) for (const k in w.s) top[k] = Math.max(g(top, k), w.s[k]);
     const score = Math.max(...windows.map(w => w.score));
 
-    // A dog wins only with a clear lead
+    // Another animal or a person wins only with a clear lead
     const best2 = a => { const b = [...a].sort((p, q) => q - p).slice(0, 2); return b.reduce((p, q) => p + q, 0) / b.length; };
-    const dog = best2(windows.map(w => dogScore(w.s))) > best2(windows.map(w => w.score)) + 0.2;
+    const own = best2(windows.map(w => w.score)), beats = f => best2(windows.map(w => f(w.s))) > own + 0.2;
+    const winner = beats(dogScore) ? 'Dog' : animal === 'parrot' && beats(catScore) ? 'Cat' : animal === 'parrot' && beats(s => g(s, 'Speech')) ? 'Speech' : null;
 
-    if (score < THRESHOLD || dog) {
-      const skip = /^(Animal|Domestic animals, pets|Inside, small room|Cat|Meow|Purr|Hiss|Caterwaul)$/;
+    if (score < THRESHOLD || winner) {
+      const skip = /^(Animal|Domestic animals, pets|Inside, small room|Wild animals|Cat|Meow|Purr|Hiss|Caterwaul)$/;
       const heard = Object.keys(top).filter(k => !skip.test(k)).sort((a, b) => top[b] - top[a])[0];
-      return { found: false, score, heard: dog ? 'Dog' : heard };
+      return { found: false, score, heard: winner || heard };
     }
 
     const hits = windows.filter(w => w.score >= THRESHOLD);
     const inside = t => hits.some(w => t >= w.t && t < w.t + WINDOW / RATE);
     // Class scores over the cat's part of the recording only
     const avg = k => hits.reduce((a, w) => a + g(w.s, k), 0) / hits.length;
+    const confidence = score > 0.7 ? 'high' : score > 0.45 ? 'medium' : 'low';
+    if (animal === 'parrot') {
+      const list = notes(x, inside);
+      return { found: true, meaning: parrotMeaning(list, avg, top), score, confidence, calls: list };
+    }
     const kinds = { meow: Math.max(avg('Meow'), avg('Caterwaul')), purr: avg('Purr'), hiss: avg('Hiss'), growl: avg('Growling') };
     let kind = Object.keys(kinds).reduce((a, b) => kinds[b] > kinds[a] ? b : a);
     if (kinds[kind] < 0.08) kind = 'meow';
 
     let list = [], meaning = kind;
     if (kind === 'meow') { list = calls(x, inside); meaning = meowMeaning(list, top); }
-    return { found: true, meaning, score, confidence: score > 0.7 ? 'high' : score > 0.45 ? 'medium' : 'low', kinds, calls: list };
+    return { found: true, meaning, score, confidence, kinds, calls: list };
   }
 
-  // A person's speech as short phrases: { at, length, pitch, change }, for turning into meows
+  // A person's speech as short phrases: { at, length, pitch, change }, for turning into animal sounds
   async function speech(samples, rate) {
     const x = normalize((await resample(samples, rate)).slice(0, RATE * 12));
     const frames = track(x, 75, 500), peak = Math.max(...frames.map(f => f.rms), 0);
@@ -184,5 +260,5 @@ const CatEngine = (() => {
     }).filter(c => c.length > 0.08 && c.voiced > 0.3);
   }
 
-  return { load, analyze, hearsCat, speech, get ready() { return !!classifier; } };
+  return { load, analyze, hears, speech, get ready() { return !!classifier; } };
 })();

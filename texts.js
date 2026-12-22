@@ -1,7 +1,7 @@
 // All words in the app, in both languages. Edit freely: the keys must stay the same.
 const TEXTS = {
   en: {
-    title: 'Cat translator', modeTranslate: 'Translate', modeTalk: 'Talk to it',
+    title: 'Animal translator', tabCat: 'Cat', tabParrot: 'Parrot', modeTranslate: 'Translate', modeTalk: 'Talk to it',
     listen: 'Listen', stop: 'Stop', again: 'Listen again', speak: 'Speak', speakAgain: 'Speak again', replay: 'Play again', file: 'Use a recording',
     loading: ['Getting ready…', 'The first start takes a little longer.'],
     thinking: ['Translating…', ''],
@@ -16,7 +16,7 @@ const TEXTS = {
     ask: 'What is happening right now?',
     history: 'Recent translations', clear: 'Clear', empty: 'Your translations will appear here.',
     aboutTitle: 'How much can you trust it?', privacy: 'Sound is processed on your device and is never sent anywhere.',
-    other: { speech: 'speech', dog: 'a dog', baby: 'a crying baby', bird: 'a bird', music: 'music' },
+    other: { speech: 'speech', dog: 'a dog', cat: 'a cat', baby: 'a crying baby', bird: 'a bird', music: 'music' },
     idle: ['What is your cat saying?', 'Press Listen and hold your device near the cat.'],
     listening: ['Listening…', 'Waiting for a meow, a purr or a growl.'],
     hearing: ['I hear a cat!', 'Let it finish.'],
@@ -42,7 +42,7 @@ const TEXTS = {
     },
     install: 'Put it on your phone', installButton: 'Install',
     installIos: ['Open this page in Safari.', 'Tap the Share button (a square with an arrow). If you do not see it, tap ••• first.', 'Choose “Add to Home Screen”, then tap “Add”.'],
-    installAndroid: ['Open this page in Chrome.', 'Tap ⋮ and choose “Install app” or “Add to Home screen”.', 'Confirm. The cat appears among your apps.'],
+    installAndroid: ['Open this page in Chrome.', 'Tap ⋮ and choose “Install app” or “Add to Home screen”.', 'Confirm. The app appears among your other apps.'],
     installAfter: 'Then open it from the new icon and wait a minute with internet on. After that it also works offline.',
     rate: 'Was this right?', right: 'Right', wrong: 'Wrong', rated: 'Your rating: right {a} of {b} times',
     talk: ['Talk to your cat', 'Choose a sound, or press Speak and I will repeat your words in real meows.'],
@@ -70,7 +70,7 @@ const TEXTS = {
     }
   },
   ka: {
-    title: 'კატის თარჯიმანი', modeTranslate: 'თარგმნა', modeTalk: 'დაელაპარაკეთ',
+    title: 'ცხოველების თარჯიმანი', tabCat: 'კატა', tabParrot: 'თუთიყუში', modeTranslate: 'თარგმნა', modeTalk: 'დაელაპარაკეთ',
     listen: 'მოსმენა', stop: 'შეჩერება', again: 'ხელახლა მოსმენა', speak: 'ლაპარაკი', speakAgain: 'ხელახლა ლაპარაკი', replay: 'კიდევ ერთხელ', file: 'ჩანაწერის არჩევა',
     loading: ['ვემზადები…', 'პირველ ჩართვას ცოტა მეტი დრო სჭირდება.'],
     thinking: ['ვთარგმნი…', ''],
@@ -85,7 +85,7 @@ const TEXTS = {
     ask: 'რა ხდება ახლა?',
     history: 'ბოლო თარგმანები', clear: 'გასუფთავება', empty: 'თქვენი თარგმანები აქ გამოჩნდება.',
     aboutTitle: 'რამდენად შეგიძლიათ ენდოთ?', privacy: 'ხმა თქვენს მოწყობილობაშივე მუშავდება და არსად იგზავნება.',
-    other: { speech: 'საუბარი', dog: 'ძაღლი', baby: 'ბავშვის ტირილი', bird: 'ჩიტი', music: 'მუსიკა' },
+    other: { speech: 'საუბარი', dog: 'ძაღლი', cat: 'კატა', baby: 'ბავშვის ტირილი', bird: 'ჩიტი', music: 'მუსიკა' },
     idle: ['რას ამბობს თქვენი კატა?', 'დააჭირეთ „მოსმენას“ და მოწყობილობა კატასთან ახლოს გეჭიროთ.'],
     listening: ['გისმენთ…', 'ველოდები კნავილს, კრუტუნს ან ღრენას.'],
     hearing: ['კატის ხმა მესმის!', 'დავაცადოთ, დაასრულოს.'],
@@ -111,7 +111,7 @@ const TEXTS = {
     },
     install: 'დააყენეთ ტელეფონში', installButton: 'დაყენება',
     installIos: ['გახსენით ეს გვერდი Safari-ში.', 'შეეხეთ გაზიარების ღილაკს (კვადრატი ისრით). თუ ვერ ხედავთ, ჯერ შეეხეთ •••-ს.', 'აირჩიეთ „Add to Home Screen“ და შემდეგ „Add“.'],
-    installAndroid: ['გახსენით ეს გვერდი Chrome-ში.', 'შეეხეთ ⋮-ს და აირჩიეთ აპის დაყენება („Install app“ ან „Add to Home screen“).', 'დაადასტურეთ. კატა თქვენს აპებს შორის გამოჩნდება.'],
+    installAndroid: ['გახსენით ეს გვერდი Chrome-ში.', 'შეეხეთ ⋮-ს და აირჩიეთ აპის დაყენება („Install app“ ან „Add to Home screen“).', 'დაადასტურეთ. აპი თქვენს სხვა აპებს შორის გამოჩნდება.'],
     installAfter: 'შემდეგ გახსენით ახალი ხატულიდან და ერთი წუთი დაელოდეთ ჩართული ინტერნეტით. ამის მერე უინტერნეტოდაც იმუშავებს.',
     rate: 'სწორად ვთარგმნე?', right: 'სწორია', wrong: 'არასწორია', rated: 'თქვენი შეფასება: სწორია {b}-დან {a}',
     talk: ['დაელაპარაკეთ კატას', 'აირჩიეთ ხმა ან დააჭირეთ „ლაპარაკს“ და თქვენს სიტყვებს ნამდვილი კნავილით გავიმეორებ.'],
